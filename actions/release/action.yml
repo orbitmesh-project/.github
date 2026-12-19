@@ -1,0 +1,71 @@
+name: Release
+description: >
+  Publishes a version from the [Unreleased] section of CHANGELOG.md: changelog update, commit,
+  annotated tag, GitHub release, then starts the build/publish workflows on the tag.
+author: orbitmesh-project
+
+inputs:
+  bump:
+    description: "auto (from the commits), patch, minor or major"
+    default: auto
+  version:
+    description: "Explicit version (e.g. 1.4.0). Takes precedence over bump."
+    default: ""
+  changelog:
+    description: Path of the changelog
+    default: CHANGELOG.md
+  tag-prefix:
+    description: "Tag prefix (v, or server-v for a component, or empty)"
+    default: "v"
+  branch:
+    description: Branch a release may be made from (default = the repository's default branch)
+    default: ""
+  dry-run:
+    description: "true = dry run, nothing is written or pushed"
+    default: "true"
+  ci-check:
+    description: "required (blocks unless CI is green), warn or skip"
+    default: required
+  create-release:
+    description: "true = create the GitHub release with the changelog text. false if one of your workflows already creates it."
+    default: "true"
+  dispatch:
+    description: "Workflows to start on the tag, separated by commas (e.g. docker.yml,publish.yml)"
+    default: ""
+  paths:
+    description: "Only count the commits that touch these paths, separated by commas (a monorepo component, e.g. src/server). Empty = every commit."
+    default: ""
+  bump-command:
+    description: "Shell command run before the commit, with $VERSION and $TAG (e.g. to write the version into a file)"
+    default: ""
+  token:
+    description: GitHub token
+    default: ${{ github.token }}
+
+outputs:
+  version:
+    description: Version published, without the prefix
+    value: ${{ steps.release.outputs.version }}
+  tag:
+    description: Tag created
+    value: ${{ steps.release.outputs.tag }}
+
+runs:
+  using: composite
+  steps:
+    - id: release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        RELEASE_BUMP: ${{ inputs.bump }}
+        RELEASE_VERSION: ${{ inputs.version }}
+        RELEASE_CHANGELOG: ${{ inputs.changelog }}
+        RELEASE_TAG_PREFIX: ${{ inputs.tag-prefix }}
+        RELEASE_BRANCH: ${{ inputs.branch || github.event.repository.default_branch }}
+        RELEASE_DRY_RUN: ${{ inputs.dry-run }}
+        RELEASE_CI_CHECK: ${{ inputs.ci-check }}
+        RELEASE_CREATE_RELEASE: ${{ inputs.create-release }}
+        RELEASE_DISPATCH: ${{ inputs.dispatch }}
+        RELEASE_BUMP_COMMAND: ${{ inputs.bump-command }}
+        RELEASE_PATHS: ${{ inputs.paths }}
+      run: python3 "${{ github.action_path }}/release.py"
